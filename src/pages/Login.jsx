@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Landmark, ArrowRight, AlertCircle } from 'lucide-react';
+import { Landmark, ArrowRight, AlertCircle, Shield, User } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 
 function getUsers() {
     try { return JSON.parse(localStorage.getItem('loanpro_users') || '[]'); }
@@ -11,14 +12,16 @@ function saveUsers(users) {
     localStorage.setItem('loanpro_users', JSON.stringify(users));
 }
 
-export default function Login({ onLogin }) {
+export default function Login() {
     const [isRegister, setIsRegister] = useState(false);
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
     const [name, setName] = useState('');
+    const [role, setRole] = useState('user');
     const [error, setError] = useState('');
     const navigate = useNavigate();
+    const { login } = useAuth();
 
     const handleSubmit = (e) => {
         e.preventDefault();
@@ -32,7 +35,6 @@ export default function Login({ onLogin }) {
         const users = getUsers();
 
         if (isRegister) {
-            // ── Registration ──
             if (!name.trim()) { setError('Full name is required.'); return; }
             if (password.length < 6) { setError('Password must be at least 6 characters.'); return; }
             if (password !== confirmPassword) { setError('Passwords do not match.'); return; }
@@ -41,24 +43,27 @@ export default function Login({ onLogin }) {
                 return;
             }
 
-            const newUser = { name: name.trim(), email: email.trim().toLowerCase(), password };
+            const newUser = {
+                name: name.trim(),
+                email: email.trim().toLowerCase(),
+                password,
+                role,
+                phone: '',
+                address: '',
+                createdAt: new Date().toISOString().slice(0, 10),
+            };
             saveUsers([...users, newUser]);
-            localStorage.setItem('loanpro_user', JSON.stringify({ name: newUser.name, email: newUser.email }));
-            onLogin();
+            login({ name: newUser.name, email: newUser.email, role: newUser.role, phone: '', address: '' });
             navigate('/');
         } else {
-            // ── Login ──
             const user = users.find(
                 u => u.email.toLowerCase() === email.trim().toLowerCase() && u.password === password
             );
-
             if (!user) {
                 setError('Invalid email or password. Please try again or create an account.');
                 return;
             }
-
-            localStorage.setItem('loanpro_user', JSON.stringify({ name: user.name, email: user.email }));
-            onLogin();
+            login({ name: user.name, email: user.email, role: user.role, phone: user.phone || '', address: user.address || '' });
             navigate('/');
         }
     };
@@ -89,12 +94,48 @@ export default function Login({ onLogin }) {
 
                 <form onSubmit={handleSubmit}>
                     {isRegister && (
-                        <div className="input-group">
-                            <label>Full Name</label>
-                            <input type="text" className="input-field" placeholder="Enter your full name"
-                                value={name} onChange={e => setName(e.target.value)} />
-                        </div>
+                        <>
+                            <div className="input-group">
+                                <label>Full Name</label>
+                                <input type="text" className="input-field" placeholder="Enter your full name"
+                                    value={name} onChange={e => setName(e.target.value)} />
+                            </div>
+
+                            {/* Role Selection */}
+                            <div className="input-group">
+                                <label>Account Type</label>
+                                <div style={{ display: 'flex', gap: 12 }}>
+                                    <button type="button" onClick={() => setRole('admin')}
+                                        style={{
+                                            flex: 1, padding: '12px 16px', borderRadius: 'var(--radius-md)',
+                                            border: role === 'admin' ? '2px solid var(--accent-primary)' : '1px solid var(--border-color)',
+                                            background: role === 'admin' ? 'rgba(129,140,248,0.1)' : 'var(--bg-input)',
+                                            color: role === 'admin' ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                                            cursor: 'pointer', transition: 'all 0.2s', display: 'flex', flexDirection: 'column',
+                                            alignItems: 'center', gap: 6,
+                                        }}>
+                                        <Shield size={20} />
+                                        <span style={{ fontWeight: 600, fontSize: '0.85rem' }}>Admin</span>
+                                        <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Full access</span>
+                                    </button>
+                                    <button type="button" onClick={() => setRole('user')}
+                                        style={{
+                                            flex: 1, padding: '12px 16px', borderRadius: 'var(--radius-md)',
+                                            border: role === 'user' ? '2px solid var(--accent-secondary)' : '1px solid var(--border-color)',
+                                            background: role === 'user' ? 'rgba(52,211,153,0.1)' : 'var(--bg-input)',
+                                            color: role === 'user' ? 'var(--accent-secondary)' : 'var(--text-secondary)',
+                                            cursor: 'pointer', transition: 'all 0.2s', display: 'flex', flexDirection: 'column',
+                                            alignItems: 'center', gap: 6,
+                                        }}>
+                                        <User size={20} />
+                                        <span style={{ fontWeight: 600, fontSize: '0.85rem' }}>User</span>
+                                        <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>View only</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </>
                     )}
+
                     <div className="input-group">
                         <label>Email Address</label>
                         <input type="email" className="input-field" placeholder="you@example.com"

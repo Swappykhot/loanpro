@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Search, Plus, Phone } from 'lucide-react';
 import { getCustomers, getLoans, addCustomer, formatCurrency, getInitials } from '../data/data';
+import { useAuth } from '../context/AuthContext';
 
 const avatarColors = [
     'var(--gradient-primary)', 'var(--gradient-secondary)', 'var(--gradient-warm)',
@@ -13,6 +14,7 @@ export default function Customers() {
     const [showModal, setShowModal] = useState(false);
     const [, forceUpdate] = useState(0);
     const navigate = useNavigate();
+    const { isAdmin } = useAuth();
 
     const [form, setForm] = useState({ name: '', email: '', phone: '', address: '', occupation: '', income: '' });
 
@@ -50,7 +52,7 @@ export default function Customers() {
                     <h1>Customers</h1>
                     <p>Manage your customer directory</p>
                 </div>
-                <button className="btn btn-primary" onClick={() => setShowModal(true)}><Plus size={16} /> Add Customer</button>
+                {isAdmin && <button className="btn btn-primary" onClick={() => setShowModal(true)}><Plus size={16} /> Add Customer</button>}
             </div>
 
             {/* Search */}
@@ -107,7 +109,7 @@ export default function Customers() {
                     <div className="empty-state">
                         <h3>{customers.length === 0 ? 'No customers yet' : 'No results found'}</h3>
                         <p>{customers.length === 0 ? 'Click "Add Customer" to create your first customer' : 'Try a different search'}</p>
-                        {customers.length === 0 && (
+                        {customers.length === 0 && isAdmin && (
                             <button className="btn btn-primary" style={{ marginTop: 16 }} onClick={() => setShowModal(true)}>
                                 <Plus size={16} /> Add First Customer
                             </button>

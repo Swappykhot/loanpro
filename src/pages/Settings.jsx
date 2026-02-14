@@ -1,10 +1,33 @@
 import { useState } from 'react';
-import { User, Bell, Shield, Palette, Globe, Save, Camera } from 'lucide-react';
+import { User, Bell, Shield, Palette, Globe, Save, Camera, Check, AlertCircle } from 'lucide-react';
 import { getInitials } from '../data/data';
+import { useAuth } from '../context/AuthContext';
 
 export default function Settings() {
+    const { user, isAdmin, updateProfile } = useAuth();
     const [activeSection, setActiveSection] = useState('profile');
     const [saved, setSaved] = useState(false);
+    const [error, setError] = useState('');
+
+    // Profile fields
+    const [name, setName] = useState(user?.name || '');
+    const [email] = useState(user?.email || '');
+    const [phone, setPhone] = useState(user?.phone || '');
+    const [address, setAddress] = useState(user?.address || '');
+    const [designation, setDesignation] = useState(user?.designation || '');
+    const [bio, setBio] = useState(user?.bio || '');
+
+    // Security fields
+    const [currentPw, setCurrentPw] = useState('');
+    const [newPw, setNewPw] = useState('');
+    const [confirmPw, setConfirmPw] = useState('');
+    const [pwMsg, setPwMsg] = useState('');
+    const [pwError, setPwError] = useState('');
+
+    const [notifs, setNotifs] = useState({
+        emailLoan: true, emailPayment: true, emailMarketing: false,
+        pushLoan: true, pushPayment: true, pushReminder: true,
+    });
 
     const sections = [
         { id: 'profile', icon: User, label: 'Profile' },
@@ -14,14 +37,31 @@ export default function Settings() {
         { id: 'general', icon: Globe, label: 'General' },
     ];
 
-    const [notifs, setNotifs] = useState({
-        emailLoan: true, emailPayment: true, emailMarketing: false,
-        pushLoan: true, pushPayment: true, pushReminder: true,
-    });
-
-    const handleSave = () => {
+    const handleSaveProfile = () => {
+        setError('');
+        if (!name.trim()) { setError('Name is required.'); return; }
+        updateProfile({ name: name.trim(), phone, address, designation, bio });
         setSaved(true);
-        setTimeout(() => setSaved(false), 2000);
+        setTimeout(() => setSaved(false), 2500);
+    };
+
+    const handleChangePassword = () => {
+        setPwMsg(''); setPwError('');
+        if (!currentPw) { setPwError('Enter your current password.'); return; }
+        if (newPw.length < 6) { setPwError('New password must be at least 6 characters.'); return; }
+        if (newPw !== confirmPw) { setPwError('New passwords do not match.'); return; }
+
+        try {
+            const users = JSON.parse(localStorage.getItem('loanpro_users') || '[]');
+            const idx = users.findIndex(u => u.email === user.email);
+            if (idx === -1) { setPwError('User not found.'); return; }
+            if (users[idx].password !== currentPw) { setPwError('Current password is incorrect.'); return; }
+
+            users[idx].password = newPw;
+            localStorage.setItem('loanpro_users', JSON.stringify(users));
+            setCurrentPw(''); setNewPw(''); setConfirmPw('');
+            setPwMsg('Password changed successfully!');
+        } catch { setPwError('Failed to change password.'); }
     };
 
     return (
@@ -31,9 +71,12 @@ export default function Settings() {
                     <h1>Settings</h1>
                     <p>Manage your account preferences and application settings</p>
                 </div>
-                <button className="btn btn-primary" onClick={handleSave}>
-                    <Save size={16} /> {saved ? 'Saved!' : 'Save Changes'}
-                </button>
+                {activeSection === 'profile' && (
+                    <button className="btn btn-primary" onClick={handleSaveProfile}>
+                        {saved ? <Check size={16} /> : <Save size={16} />}
+                        {saved ? 'Saved!' : 'Save Changes'}
+                    </button>
+                )}
             </div>
 
             <div style={{ display: 'flex', gap: 24 }}>
@@ -64,12 +107,20 @@ export default function Settings() {
                         <div className="card-section fade-in">
                             <h3 style={{ marginBottom: 24 }}>Profile Settings</h3>
 
+                            {error && (
+                                <div style={{ background: 'rgba(248,113,113,0.1)', border: '1px solid rgba(248,113,113,0.3)', borderRadius: 'var(--radius-md)', padding: '10px 14px', marginBottom: 16, color: '#f87171', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: 8 }}>
+                                    <AlertCircle size={16} /> {error}
+                                </div>
+                            )}
+
+                            {/* Avatar + Name */}
                             <div style={{ display: 'flex', alignItems: 'center', gap: 20, marginBottom: 28 }}>
                                 <div style={{ position: 'relative' }}>
                                     <div className="avatar avatar-xl" style={{
-                                        background: 'var(--gradient-primary)', color: 'white',
-                                        boxShadow: '0 8px 25px rgba(99,102,241,0.4)',
-                                    }}>A</div>
+                                        background: isAdmin ? 'var(--gradient-primary)' : 'linear-gradient(135deg, #34d399, #059669)',
+                                        color: 'white',
+                                        boxShadow: isAdmin ? '0 8px 25px rgba(99,102,241,0.4)' : '0 8px 25px rgba(52,211,153,0.4)',
+                                    }}>{getInitials(name)}</div>
                                     <button style={{
                                         position: 'absolute', bottom: -2, right: -2,
                                         width: 28, height: 28, borderRadius: '50%',
@@ -81,39 +132,47 @@ export default function Settings() {
                                     </button>
                                 </div>
                                 <div>
-                                    <h4 style={{ fontWeight: 600, marginBottom: 2 }}>Admin User</h4>
-                                    <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>admin@loanpro.com</div>
+                                    <h4 style={{ fontWeight: 600, marginBottom: 2 }}>{name || 'User'}</h4>
+                                    <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>{email}</div>
+                                    <span style={{
+                                        display: 'inline-block', marginTop: 4, padding: '2px 10px', borderRadius: 'var(--radius-full)',
+                                        fontSize: '0.7rem', fontWeight: 600,
+                                        background: isAdmin ? 'rgba(129,140,248,0.12)' : 'rgba(52,211,153,0.12)',
+                                        color: isAdmin ? 'var(--accent-primary)' : 'var(--accent-secondary)',
+                                    }}>
+                                        {isAdmin ? '🛡 Admin' : '👤 User (View Only)'}
+                                    </span>
                                 </div>
                             </div>
 
                             <div className="grid-2" style={{ marginBottom: 16 }}>
                                 <div className="input-group">
-                                    <label>First Name</label>
-                                    <input className="input-field" defaultValue="Admin" />
+                                    <label>Full Name</label>
+                                    <input className="input-field" value={name} onChange={e => setName(e.target.value)} placeholder="Your name" />
                                 </div>
                                 <div className="input-group">
-                                    <label>Last Name</label>
-                                    <input className="input-field" defaultValue="User" />
+                                    <label>Email <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>(readonly)</span></label>
+                                    <input className="input-field" value={email} disabled style={{ opacity: 0.6 }} />
                                 </div>
                             </div>
                             <div className="grid-2" style={{ marginBottom: 16 }}>
                                 <div className="input-group">
-                                    <label>Email</label>
-                                    <input className="input-field" type="email" defaultValue="admin@loanpro.com" />
+                                    <label>Phone</label>
+                                    <input className="input-field" value={phone} onChange={e => setPhone(e.target.value)} placeholder="+91 98765 43210" />
                                 </div>
                                 <div className="input-group">
-                                    <label>Phone</label>
-                                    <input className="input-field" defaultValue="+91 98765 43210" />
+                                    <label>Designation</label>
+                                    <input className="input-field" value={designation} onChange={e => setDesignation(e.target.value)} placeholder="e.g. Branch Manager" />
                                 </div>
                             </div>
                             <div className="input-group" style={{ marginBottom: 16 }}>
-                                <label>Designation</label>
-                                <input className="input-field" defaultValue="Branch Manager" />
+                                <label>Address</label>
+                                <input className="input-field" value={address} onChange={e => setAddress(e.target.value)} placeholder="Your address" />
                             </div>
                             <div className="input-group">
                                 <label>Bio</label>
-                                <textarea className="input-field" rows={3} defaultValue="Experienced loan management professional with 10+ years in banking."
-                                    style={{ resize: 'vertical' }} />
+                                <textarea className="input-field" rows={3} value={bio} onChange={e => setBio(e.target.value)}
+                                    placeholder="A short bio about yourself..." style={{ resize: 'vertical' }} />
                             </div>
                         </div>
                     )}
@@ -121,17 +180,13 @@ export default function Settings() {
                     {activeSection === 'notifications' && (
                         <div className="card-section fade-in">
                             <h3 style={{ marginBottom: 24 }}>Notification Preferences</h3>
-
                             <h4 style={{ fontSize: '0.95rem', color: 'var(--text-secondary)', marginBottom: 16 }}>Email Notifications</h4>
                             {[
                                 { key: 'emailLoan', label: 'New loan applications', desc: 'Receive emails for new loan applications' },
                                 { key: 'emailPayment', label: 'Payment reminders', desc: 'Get notified about upcoming and overdue payments' },
                                 { key: 'emailMarketing', label: 'Product updates', desc: 'News about new features and improvements' },
                             ].map(item => (
-                                <div key={item.key} style={{
-                                    display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                                    padding: '14px 0', borderBottom: '1px solid rgba(100,100,180,0.08)',
-                                }}>
+                                <div key={item.key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 0', borderBottom: '1px solid rgba(100,100,180,0.08)' }}>
                                     <div>
                                         <div style={{ fontWeight: 500, marginBottom: 2 }}>{item.label}</div>
                                         <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{item.desc}</div>
@@ -147,10 +202,7 @@ export default function Settings() {
                                 { key: 'pushPayment', label: 'Payment received', desc: 'Get notified when a payment is recorded' },
                                 { key: 'pushReminder', label: 'Due date reminders', desc: 'Reminders for upcoming EMI due dates' },
                             ].map(item => (
-                                <div key={item.key} style={{
-                                    display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                                    padding: '14px 0', borderBottom: '1px solid rgba(100,100,180,0.08)',
-                                }}>
+                                <div key={item.key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 0', borderBottom: '1px solid rgba(100,100,180,0.08)' }}>
                                     <div>
                                         <div style={{ fontWeight: 500, marginBottom: 2 }}>{item.label}</div>
                                         <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{item.desc}</div>
@@ -164,21 +216,39 @@ export default function Settings() {
 
                     {activeSection === 'security' && (
                         <div className="card-section fade-in">
-                            <h3 style={{ marginBottom: 24 }}>Security Settings</h3>
+                            <h3 style={{ marginBottom: 24 }}>Change Password</h3>
+
+                            {pwMsg && (
+                                <div style={{ background: 'rgba(52,211,153,0.1)', border: '1px solid rgba(52,211,153,0.3)', borderRadius: 'var(--radius-md)', padding: '10px 14px', marginBottom: 16, color: '#34d399', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: 8 }}>
+                                    <Check size={16} /> {pwMsg}
+                                </div>
+                            )}
+                            {pwError && (
+                                <div style={{ background: 'rgba(248,113,113,0.1)', border: '1px solid rgba(248,113,113,0.3)', borderRadius: 'var(--radius-md)', padding: '10px 14px', marginBottom: 16, color: '#f87171', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: 8 }}>
+                                    <AlertCircle size={16} /> {pwError}
+                                </div>
+                            )}
+
                             <div className="input-group" style={{ marginBottom: 16 }}>
                                 <label>Current Password</label>
-                                <input className="input-field" type="password" placeholder="Enter current password" />
+                                <input className="input-field" type="password" placeholder="Enter current password"
+                                    value={currentPw} onChange={e => setCurrentPw(e.target.value)} />
                             </div>
                             <div className="grid-2" style={{ marginBottom: 16 }}>
                                 <div className="input-group">
                                     <label>New Password</label>
-                                    <input className="input-field" type="password" placeholder="Enter new password" />
+                                    <input className="input-field" type="password" placeholder="Enter new password"
+                                        value={newPw} onChange={e => setNewPw(e.target.value)} />
                                 </div>
                                 <div className="input-group">
                                     <label>Confirm Password</label>
-                                    <input className="input-field" type="password" placeholder="Confirm new password" />
+                                    <input className="input-field" type="password" placeholder="Confirm new password"
+                                        value={confirmPw} onChange={e => setConfirmPw(e.target.value)} />
                                 </div>
                             </div>
+                            <button className="btn btn-primary" onClick={handleChangePassword}>
+                                <Shield size={16} /> Change Password
+                            </button>
 
                             <div style={{
                                 padding: 16, background: 'var(--bg-input)', borderRadius: 'var(--radius-md)',
@@ -246,18 +316,13 @@ export default function Settings() {
                                 <div className="input-group">
                                     <label>Language</label>
                                     <select className="input-field">
-                                        <option>English</option>
-                                        <option>Hindi</option>
-                                        <option>Tamil</option>
-                                        <option>Telugu</option>
+                                        <option>English</option><option>Hindi</option><option>Tamil</option><option>Telugu</option>
                                     </select>
                                 </div>
                                 <div className="input-group">
                                     <label>Currency</label>
                                     <select className="input-field">
-                                        <option>INR (₹)</option>
-                                        <option>USD ($)</option>
-                                        <option>EUR (€)</option>
+                                        <option>INR (₹)</option><option>USD ($)</option><option>EUR (€)</option>
                                     </select>
                                 </div>
                             </div>
@@ -265,17 +330,13 @@ export default function Settings() {
                                 <div className="input-group">
                                     <label>Date Format</label>
                                     <select className="input-field">
-                                        <option>DD/MM/YYYY</option>
-                                        <option>MM/DD/YYYY</option>
-                                        <option>YYYY-MM-DD</option>
+                                        <option>DD/MM/YYYY</option><option>MM/DD/YYYY</option><option>YYYY-MM-DD</option>
                                     </select>
                                 </div>
                                 <div className="input-group">
                                     <label>Timezone</label>
                                     <select className="input-field">
-                                        <option>Asia/Kolkata (IST)</option>
-                                        <option>UTC</option>
-                                        <option>America/New_York (EST)</option>
+                                        <option>Asia/Kolkata (IST)</option><option>UTC</option><option>America/New_York (EST)</option>
                                     </select>
                                 </div>
                             </div>

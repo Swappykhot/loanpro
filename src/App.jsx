@@ -1,5 +1,5 @@
-import { useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import Layout from './components/Layout';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
@@ -13,44 +13,42 @@ import CustomerDetail from './pages/CustomerDetail';
 import Reports from './pages/Reports';
 import Settings from './pages/Settings';
 
-export default function App() {
-  const [isLoggedIn, setIsLoggedIn] = useState(() => {
-    return localStorage.getItem('loanpro_loggedIn') === 'true';
-  });
+function AppRoutes() {
+  const { isLoggedIn, isAdmin, logout } = useAuth();
 
-  const handleLogin = () => {
-    localStorage.setItem('loanpro_loggedIn', 'true');
-    setIsLoggedIn(true);
-  };
-
-  const handleLogout = () => {
-    localStorage.removeItem('loanpro_loggedIn');
-    setIsLoggedIn(false);
-  };
+  if (!isLoggedIn) {
+    return (
+      <Routes>
+        <Route path="*" element={<Login />} />
+      </Routes>
+    );
+  }
 
   return (
+    <Layout onLogout={logout}>
+      <Routes>
+        <Route path="/" element={<Dashboard />} />
+        <Route path="/loans" element={<Loans />} />
+        <Route path="/loans/:id" element={<LoanDetail />} />
+        {isAdmin && <Route path="/apply" element={<LoanApplication />} />}
+        <Route path="/emi-calculator" element={<EMICalculator />} />
+        {isAdmin && <Route path="/payments" element={<Payments />} />}
+        <Route path="/customers" element={<Customers />} />
+        <Route path="/customers/:id" element={<CustomerDetail />} />
+        <Route path="/reports" element={<Reports />} />
+        <Route path="/settings" element={<Settings />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </Layout>
+  );
+}
+
+export default function App() {
+  return (
     <BrowserRouter>
-      {!isLoggedIn ? (
-        <Routes>
-          <Route path="*" element={<Login onLogin={handleLogin} />} />
-        </Routes>
-      ) : (
-        <Layout onLogout={handleLogout}>
-          <Routes>
-            <Route path="/" element={<Dashboard />} />
-            <Route path="/loans" element={<Loans />} />
-            <Route path="/loans/:id" element={<LoanDetail />} />
-            <Route path="/apply" element={<LoanApplication />} />
-            <Route path="/emi-calculator" element={<EMICalculator />} />
-            <Route path="/payments" element={<Payments />} />
-            <Route path="/customers" element={<Customers />} />
-            <Route path="/customers/:id" element={<CustomerDetail />} />
-            <Route path="/reports" element={<Reports />} />
-            <Route path="/settings" element={<Settings />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </Layout>
-      )}
+      <AuthProvider>
+        <AppRoutes />
+      </AuthProvider>
     </BrowserRouter>
   );
 }

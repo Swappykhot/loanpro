@@ -44,6 +44,9 @@ export function addLoan(loan) {
   const list = load(KEYS.loans);
   const id = 'L' + String(list.length + 1).padStart(3, '0');
   const emi = calculateEMI(Number(loan.amount), Number(loan.interestRate || 10), Number(loan.tenure));
+  const today = new Date().toISOString().slice(0, 10);
+  const nextMonth = new Date();
+  nextMonth.setMonth(nextMonth.getMonth() + 1);
   const entry = {
     ...loan,
     id,
@@ -54,8 +57,11 @@ export function addLoan(loan) {
     status: 'pending',
     disbursedDate: '',
     nextPayment: '',
+    paidEMIs: 0,
     totalPaid: 0,
     remainingAmount: Number(loan.amount),
+    penaltyRate: Number(loan.penaltyRate) || 2, // 2% per month default
+    totalPenalty: 0,
   };
   list.push(entry);
   save(KEYS.loans, list);
@@ -68,7 +74,12 @@ export function updateLoanStatus(id, status) {
   if (idx !== -1) {
     list[idx].status = status;
     if (status === 'active' && !list[idx].disbursedDate) {
-      list[idx].disbursedDate = new Date().toISOString().slice(0, 10);
+      const today = new Date().toISOString().slice(0, 10);
+      list[idx].disbursedDate = today;
+      // Set first EMI due date = 1 month from disbursement
+      const nextDate = new Date();
+      nextDate.setMonth(nextDate.getMonth() + 1);
+      list[idx].nextPayment = nextDate.toISOString().slice(0, 10);
     }
     save(KEYS.loans, list);
   }
@@ -76,6 +87,43 @@ export function updateLoanStatus(id, status) {
 
 export function deleteLoan(id) {
   save(KEYS.loans, load(KEYS.loans).filter(l => l.id !== id));
+}
+
+// ─── Overdue & Penalty Logic ────────────────────────────────────────────────
+export function getDaysOverdue(loan) {
+  if (loan.status !== 'active' || !loan.nextPayment) return 0;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const dueDate = new Date(loan.nextPayment);
+  dueDate.setHours(0, 0, 0, 0);
+  const diff = Math.floor((today - dueDate) / (1000 * 60 * 60 * 24));
+  return diff > 0 ? diff : 0;
+}
+
+export function isOverdue(loan) {
+  return getDaysOverdue(loan) > 0;
+}
+
+export function calculatePenalty(loan) {
+  const days = getDaysOverdue(loan);
+  if (days <= 0) return 0;
+  const penaltyRate = loan.penaltyRate || 2;
+  // Penalty = EMI × (penaltyRate% per month) × (days overdue / 30)
+  return Math.round(loan.emi * (penaltyRate / 100) * (days / 30));
+}
+
+export function getOverdueLoans() {
+  return getLoans().filter(l => l.status === 'active' && isOverdue(l));
+}
+
+export function getLoanOverdueInfo(loan) {
+  const days = getDaysOverdue(loan);
+  const penalty = calculatePenalty(loan);
+  let severity = 'none';
+  if (days > 90) severity = 'critical';
+  else if (days > 30) severity = 'high';
+  else if (days > 0) severity = 'warning';
+  return { days, penalty, severity, totalDue: loan.emi + penalty };
 }
 
 // ─── Payments CRUD ──────────────────────────────────────────────────────────
@@ -93,7 +141,21 @@ export function addPayment(payment) {
   const lIdx = loans.findIndex(l => l.id === payment.loanId);
   if (lIdx !== -1) {
     loans[lIdx].totalPaid = (loans[lIdx].totalPaid || 0) + Number(payment.amount);
+    loans[lIdx].paidEMIs = (loans[lIdx].paidEMIs || 0) + 1;
     loans[lIdx].remainingAmount = Math.max(0, loans[lIdx].amount - loans[lIdx].totalPaid);
+
+    // Advance next payment date by 1 month
+    if (loans[lIdx].nextPayment) {
+      const nextDate = new Date(loans[lIdx].nextPayment);
+      nextDate.setMonth(nextDate.getMonth() + 1);
+      loans[lIdx].nextPayment = nextDate.toISOString().slice(0, 10);
+    }
+
+    // Track penalty paid
+    if (payment.type === 'Penalty') {
+      loans[lIdx].totalPenalty = (loans[lIdx].totalPenalty || 0) + Number(payment.amount);
+    }
+
     if (loans[lIdx].remainingAmount <= 0) loans[lIdx].status = 'completed';
     save(KEYS.loans, loans);
   }

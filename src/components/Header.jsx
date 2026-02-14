@@ -1,11 +1,14 @@
-import { Bell, Search, User, ChevronDown, Settings, HelpCircle, LogOut } from 'lucide-react';
+import { Bell, Search, User, ChevronDown, Settings, HelpCircle, LogOut, Shield } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import { getInitials } from '../data/data';
 
 export default function Header({ onLogout }) {
     const [showNotif, setShowNotif] = useState(false);
     const [showProfile, setShowProfile] = useState(false);
     const navigate = useNavigate();
+    const { user, isAdmin } = useAuth();
 
     const notifications = [
         { id: 1, text: 'Welcome to LoanPro! Add customers and loans to get started.', time: 'Just now', unread: true },
@@ -39,6 +42,18 @@ export default function Header({ onLogout }) {
 
             {/* Right Side */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+                {/* Role Badge */}
+                <span style={{
+                    padding: '4px 12px', borderRadius: 'var(--radius-full)', fontSize: '0.75rem', fontWeight: 600,
+                    background: isAdmin ? 'rgba(129,140,248,0.12)' : 'rgba(52,211,153,0.12)',
+                    color: isAdmin ? 'var(--accent-primary)' : 'var(--accent-secondary)',
+                    border: `1px solid ${isAdmin ? 'rgba(129,140,248,0.25)' : 'rgba(52,211,153,0.25)'}`,
+                    display: 'flex', alignItems: 'center', gap: 4,
+                }}>
+                    {isAdmin ? <Shield size={12} /> : <User size={12} />}
+                    {isAdmin ? 'Admin' : 'User'}
+                </span>
+
                 {/* Notifications */}
                 <div style={{ position: 'relative' }}>
                     <button className="btn-icon" onClick={() => { setShowNotif(!showNotif); setShowProfile(false); }}
@@ -90,17 +105,35 @@ export default function Header({ onLogout }) {
                             cursor: 'pointer', transition: 'all var(--transition-fast)',
                             color: 'var(--text-primary)',
                         }}>
-                        <div className="avatar avatar-sm" style={{ background: 'var(--gradient-primary)', color: 'white' }}>A</div>
-                        <span style={{ fontSize: '0.85rem', fontWeight: 500 }}>Admin</span>
+                        <div className="avatar avatar-sm" style={{
+                            background: isAdmin ? 'var(--gradient-primary)' : 'linear-gradient(135deg, #34d399, #059669)',
+                            color: 'white',
+                        }}>
+                            {getInitials(user?.name)}
+                        </div>
+                        <span style={{ fontSize: '0.85rem', fontWeight: 500 }}>{user?.name || 'User'}</span>
                         <ChevronDown size={14} color="var(--text-muted)" />
                     </button>
                     {showProfile && (
                         <div style={{
-                            position: 'absolute', top: 'calc(100% + 8px)', right: 0, width: 200,
+                            position: 'absolute', top: 'calc(100% + 8px)', right: 0, width: 220,
                             background: 'var(--bg-card-solid)', border: '1px solid var(--glass-border)',
                             borderRadius: 'var(--radius-md)', boxShadow: 'var(--shadow-lg)',
                             overflow: 'hidden', animation: 'scaleIn 0.2s ease', zIndex: 100,
                         }}>
+                            {/* User info header */}
+                            <div style={{ padding: '14px 16px', borderBottom: '1px solid var(--border-color)' }}>
+                                <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>{user?.name}</div>
+                                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{user?.email}</div>
+                                <span style={{
+                                    display: 'inline-block', marginTop: 6, padding: '2px 8px', borderRadius: 'var(--radius-full)',
+                                    fontSize: '0.7rem', fontWeight: 600,
+                                    background: isAdmin ? 'rgba(129,140,248,0.12)' : 'rgba(52,211,153,0.12)',
+                                    color: isAdmin ? 'var(--accent-primary)' : 'var(--accent-secondary)',
+                                }}>
+                                    {isAdmin ? '🛡 Admin' : '👤 User'}
+                                </span>
+                            </div>
                             {profileActions.map(item => {
                                 const Icon = item.icon;
                                 return (

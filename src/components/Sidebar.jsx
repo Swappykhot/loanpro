@@ -3,22 +3,26 @@ import { NavLink, useLocation } from 'react-router-dom';
 import {
     LayoutDashboard, Wallet, Calculator, CreditCard, Users,
     BarChart3, Settings, ChevronLeft, ChevronRight, Landmark,
-    FilePlus, LogOut
+    FilePlus, Shield
 } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 
-const navItems = [
-    { path: '/', icon: LayoutDashboard, label: 'Dashboard' },
-    { path: '/loans', icon: Wallet, label: 'Loans' },
-    { path: '/apply', icon: FilePlus, label: 'Apply Loan' },
-    { path: '/emi-calculator', icon: Calculator, label: 'EMI Calculator' },
-    { path: '/payments', icon: CreditCard, label: 'Payments' },
-    { path: '/customers', icon: Users, label: 'Customers' },
-    { path: '/reports', icon: BarChart3, label: 'Reports' },
-    { path: '/settings', icon: Settings, label: 'Settings' },
+const allNavItems = [
+    { path: '/', icon: LayoutDashboard, label: 'Dashboard', roles: ['admin', 'user'] },
+    { path: '/loans', icon: Wallet, label: 'Loans', roles: ['admin', 'user'] },
+    { path: '/apply', icon: FilePlus, label: 'Apply Loan', roles: ['admin'] },
+    { path: '/emi-calculator', icon: Calculator, label: 'EMI Calculator', roles: ['admin', 'user'] },
+    { path: '/payments', icon: CreditCard, label: 'Payments', roles: ['admin'] },
+    { path: '/customers', icon: Users, label: 'Customers', roles: ['admin', 'user'] },
+    { path: '/reports', icon: BarChart3, label: 'Reports', roles: ['admin', 'user'] },
+    { path: '/settings', icon: Settings, label: 'Settings', roles: ['admin', 'user'] },
 ];
 
 export default function Sidebar({ collapsed, setCollapsed }) {
     const location = useLocation();
+    const { user, isAdmin } = useAuth();
+    const role = user?.role || 'user';
+    const navItems = allNavItems.filter(item => item.roles.includes(role));
 
     return (
         <aside className="sidebar" style={{
@@ -91,6 +95,9 @@ export default function Sidebar({ collapsed, setCollapsed }) {
                             )}
                             <Icon size={20} style={{ flexShrink: 0 }} />
                             {!collapsed && <span>{item.label}</span>}
+                            {!collapsed && item.roles.length === 1 && item.roles[0] === 'admin' && (
+                                <Shield size={12} style={{ marginLeft: 'auto', color: 'var(--accent-primary)', opacity: 0.5 }} />
+                            )}
                         </NavLink>
                     );
                 })}

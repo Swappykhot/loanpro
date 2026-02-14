@@ -1,7 +1,7 @@
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, CreditCard, FileText, TrendingUp } from 'lucide-react';
+import { ArrowLeft, CreditCard, FileText, TrendingUp, AlertTriangle } from 'lucide-react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
-import { getLoan, getPayments, formatCurrency, formatDate, generateAmortization } from '../data/data';
+import { getLoan, getPayments, formatCurrency, formatDate, generateAmortization, isOverdue, getLoanOverdueInfo } from '../data/data';
 
 export default function LoanDetail() {
     const { id } = useParams();
@@ -40,6 +40,42 @@ export default function LoanDetail() {
                 <span className={`badge badge-${loan.status}`} style={{ fontSize: '0.85rem', padding: '6px 16px' }}>{loan.status}</span>
             </div>
 
+            {/* Overdue Warning Banner */}
+            {isOverdue(loan) && (() => {
+                const info = getLoanOverdueInfo(loan);
+                return (
+                    <div className="card-section fade-in" style={{
+                        background: 'rgba(248,113,113,0.08)',
+                        border: '1px solid rgba(248,113,113,0.3)',
+                        marginBottom: 24,
+                    }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                                <div style={{ width: 44, height: 44, borderRadius: '50%', background: 'rgba(248,113,113,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                    <AlertTriangle size={22} color="#f87171" />
+                                </div>
+                                <div>
+                                    <div style={{ fontWeight: 700, color: '#f87171', fontSize: '1rem' }}>
+                                        EMI Overdue by {info.days} days
+                                    </div>
+                                    <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+                                        Due: {formatDate(loan.nextPayment)} · Penalty: {formatCurrency(info.penalty)}
+                                    </div>
+                                </div>
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+                                <div style={{ textAlign: 'right' }}>
+                                    <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Total Due Now</div>
+                                    <div style={{ fontWeight: 800, color: '#f87171', fontSize: '1.2rem' }}>{formatCurrency(info.totalDue)}</div>
+                                </div>
+                                <button className="btn" style={{ background: '#f87171', color: 'white' }}
+                                    onClick={() => navigate('/payments')}>Collect Payment</button>
+                            </div>
+                        </div>
+                    </div>
+                );
+            })()}
+
             <div className="grid-2">
                 {/* Loan Info */}
                 <div className="card-section fade-in">
@@ -55,6 +91,9 @@ export default function LoanDetail() {
                     <div className="info-row"><span className="info-label">Disbursed Date</span><span className="info-value">{formatDate(loan.disbursedDate)}</span></div>
                     <div className="info-row"><span className="info-label">Total Paid</span><span className="info-value" style={{ color: 'var(--accent-secondary)' }}>{formatCurrency(loan.totalPaid)}</span></div>
                     <div className="info-row"><span className="info-label">Outstanding</span><span className="info-value" style={{ color: 'var(--accent-warning)' }}>{formatCurrency(loan.remainingAmount)}</span></div>
+                    <div className="info-row"><span className="info-label">Next EMI Due</span><span className="info-value" style={{ color: isOverdue(loan) ? '#f87171' : 'var(--text-primary)', fontWeight: isOverdue(loan) ? 700 : 400 }}>{formatDate(loan.nextPayment)}{isOverdue(loan) ? ' ⚠ OVERDUE' : ''}</span></div>
+                    <div className="info-row"><span className="info-label">EMIs Paid</span><span className="info-value">{loan.paidEMIs || 0} of {loan.tenure}</span></div>
+                    {(loan.totalPenalty || 0) > 0 && <div className="info-row"><span className="info-label">Penalty Paid</span><span className="info-value" style={{ color: '#f87171' }}>{formatCurrency(loan.totalPenalty)}</span></div>}
                 </div>
 
                 {/* Principal vs Interest */}
